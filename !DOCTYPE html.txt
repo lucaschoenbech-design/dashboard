@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Life Academy - Corsi e Tariffe 2025/26</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Warm Harmony -->
+    <!-- Application Structure Plan: Ho progettato l'applicazione come una dashboard interattiva a singola pagina, suddivisa in tre sezioni logiche per massimizzare l'usabilità. La struttura non segue l'ordine dei PDF, ma è orientata al compito dell'utente. 1) "Trova il Tuo Corso": un esploratore di corsi con filtri per giorno, tipo e sede, che collega direttamente ogni corso alle sue tariffe. 2) "Analisi Tariffe": un grafico interattivo per confrontare i costi e visualizzare i risparmi degli abbonamenti a lungo termine. 3) "Info e Iscrizioni": una sezione statica con tutte le informazioni pratiche. Questa architettura è stata scelta perché guida l'utente dal trovare un corso di interesse, al comprendere i costi in modo visuale, fino ad avere tutte le informazioni per iscriversi, rendendo il processo più fluido e intuitivo rispetto alla consultazione di due documenti separati. -->
+    <!-- Visualization & Content Choices: 1) Orario Corsi: l'obiettivo era organizzare e rendere ricercabile l'orario. Ho scelto una griglia di card interattive invece di una tabella statica. L'interazione avviene tramite filtri (bottoni) che aggiornano dinamicamente le card visualizzate. Questa scelta (realizzata con Vanilla JS) permette all'utente di isolare rapidamente i corsi di suo interesse. 2) Dati Tariffari: l'obiettivo era confrontare le opzioni di costo. Ho usato un grafico a barre (Chart.js) per mostrare visivamente il risparmio degli abbonamenti lunghi rispetto al mensile. L'interazione è un menù a tendina che aggiorna il grafico per diverse tipologie di corso. Questo chiarisce immediatamente il vantaggio economico. Le tabelle tariffarie complete sono comunque presenti per riferimento. 3) Informazioni Generali: l'obiettivo era informare. Ho usato blocchi di testo strutturati con icone (Unicode/HTML) per la massima leggibilità. Nessuna interazione necessaria. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #FDFBF8;
+            color: #4A4A4A;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 400px;
+            max-height: 50vh;
+        }
+        .active-filter {
+            background-color: #A57F60 !important;
+            color: #FFFFFF !important;
+            border-color: #A57F60 !important;
+        }
+        .section-title {
+            color: #3E2723;
+        }
+        .card {
+            background-color: #FFFFFF;
+            border: 1px solid #E0E0E0;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05);
+        }
+        .btn-primary {
+            background-color: #A57F60;
+            color: #FFFFFF;
+            transition: background-color 0.3s ease;
+        }
+        .btn-primary:hover {
+            background-color: #8D6E63;
+        }
+        .badge {
+            background-color: #EFEBE9;
+            color: #6D4C41;
+        }
+        .gemini-loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #A57F60;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <div class="container mx-auto p-4 md:p-8">
+
+        <header class="text-center mb-12">
+            <h1 class="text-4xl md:text-5xl font-bold section-title">Live Life Academy</h1>
+            <p class="text-lg md:text-xl mt-2 text-gray-600">Panoramica Corsi e Tariffe 2025/2026</p>
+        </header>
+
+        <main>
+            <section id="gemini-ai" class="mb-16">
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-200">
+                    <h2 class="text-3xl font-bold mb-2 section-title">Non sai cosa scegliere?</h2>
+                    <p class="text-gray-600 mb-6">Descrivi i tuoi obiettivi, il tuo livello di esperienza o cosa ti piacerebbe provare. La nostra assistente AI ti darà un consiglio personalizzato!</p>
+                    
+                    <div class="mb-4">
+                        <textarea id="gemini-prompt" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brown-400" rows="3" placeholder="Es: 'Ho 30 anni, sono principiante e vorrei un corso energico per tonificare, ma non amo ballare.'"></textarea>
+                    </div>
+                    
+                    <button id="gemini-submit" class="btn-primary w-full md:w-auto px-6 py-3 rounded-lg font-semibold flex items-center justify-center">
+                        <span class="mr-2">✨</span> Trova il corso per me
+                    </button>
+
+                    <div id="gemini-result-container" class="mt-6 hidden">
+                        <div id="gemini-loader" class="gemini-loader mx-auto"></div>
+                        <div id="gemini-result" class="p-4 bg-yellow-50 border border-yellow-200 rounded-lg text-gray-800"></div>
+                    </div>
+                </div>
+            </section>
+            
+            <section id="explorer" class="mb-16">
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-200">
+                    <h2 class="text-3xl font-bold mb-2 section-title">Trova il Tuo Corso</h2>
+                    <p class="text-gray-600 mb-6">Oppure, usa i filtri per esplorare l'orario e trovare il corso perfetto per te. Clicca su un corso per vedere i dettagli e le tariffe associate.</p>
+
+                    <div id="filters" class="flex flex-wrap gap-4 mb-8">
+                        <div>
+                            <label class="font-semibold text-gray-700 block mb-2">Giorno:</label>
+                            <div class="flex flex-wrap gap-2" data-filter-group="day">
+                                <button data-filter="all" class="filter-btn active-filter px-4 py-2 text-sm rounded-full border border-gray-300 bg-white text-gray-700">Tutti</button>
+                                <button data-filter="LUNEDÌ" class="filter-btn px-4 py-2 text-sm rounded-full border border-gray-300 bg-white text-gray-700">Lunedì</button>
+                                <button data-filter="MARTEDÌ" class="filter-btn px-4 py-2 text-sm rounded-full border border-gray-300 bg-white text-gray-700">Martedì</button>
+                                <button data-filter="MERCOLEDÌ" class="filter-btn px-4 py-2 text-sm rounded-full border border-gray-300 bg-white text-gray-700">Mercoledì</button>
+                                <button data-filter="GIOVEDÌ" class="filter-btn px-4 py-2 text-sm rounded-full border border-gray-300 bg-white text-gray-700">Giovedì</button>
+                                <button data-filter="VENERDÌ" class="filter-btn px-4 py-2 text-sm rounded-full border border-gray-300 bg-white text-gray-700">Venerdì</button>
+                            </div>
+                        </div>
+                         <div>
+                            <label class="font-semibold text-gray-700 block mb-2">Disciplina:</label>
+                            <div class="flex flex-wrap gap-2" data-filter-group="category">
+                                <button data-filter="all" class="filter-btn active-filter px-4 py-2 text-sm rounded-full border border-gray-300 bg-white text-gray-700">Tutte</button>
+                                <button data-filter="Danza" class="filter-btn px-4 py-2 text-sm rounded-full border border-gray-300 bg-white text-gray-700">Danza</button>
+                                <button data-filter="Fitness" class="filter-btn px-4 py-2 text-sm rounded-full border border-gray-300 bg-white text-gray-700">Fitness</button>
+                                <button data-filter="Aerea" class="filter-btn px-4 py-2 text-sm rounded-full border border-gray-300 bg-white text-gray-700">Aerea</button>
+                                <button data-filter="Altro" class="filter-btn px-4 py-2 text-sm rounded-full border border-gray-300 bg-white text-gray-700">Altro</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="course-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        </div>
+                    <p id="no-results" class="text-center text-gray-500 py-8 hidden">Nessun corso trovato con i filtri selezionati.</p>
+                </div>
+            </section>
+            
+            <section id="tariffe" class="mb-16">
+                 <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-200">
+                    <h2 class="text-3xl font-bold mb-2 section-title">Analisi Tariffe</h2>
+                    <p class="text-gray-600 mb-6">Confronta le diverse opzioni di abbonamento e scopri il risparmio. Scegli una tipologia di corso dal menù a tendina per visualizzare il costo mensile effettivo in base al pacchetto scelto.</p>
+                    
+                    <div class="mb-8">
+                        <label for="price-chart-selector" class="block text-sm font-medium text-gray-700 mb-1">Seleziona tipologia corso:</label>
+                        <select id="price-chart-selector" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-brown-500 focus:border-brown-500 sm:text-sm rounded-md">
+                        </select>
+                    </div>
+
+                    <div class="chart-container">
+                        <canvas id="priceChart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <section id="info">
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-200">
+                    <h2 class="text-3xl font-bold mb-6 section-title">Info e Iscrizioni</h2>
+                    <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+                        
+                        <div class="info-card">
+                            <h3 class="text-xl font-semibold mb-3 flex items-center section-title">
+                                <span class="mr-3 text-2xl">📝</span> Come Iscriversi
+                            </h3>
+                            <ul class="list-disc list-inside space-y-2 text-gray-700">
+                                <li>Compilare il modulo d'iscrizione in segreteria.</li>
+                                <li>Pagare la quota stagionale di <strong>35,00 €</strong> (valida fino a Luglio 2026).</li>
+                                <li>Consegnare il certificato medico non agonistico (obbligatorio dai 7 anni).</li>
+                            </ul>
+                        </div>
+
+                        <div class="info-card">
+                            <h3 class="text-xl font-semibold mb-3 flex items-center section-title">
+                                <span class="mr-3 text-2xl">💃</span> Lezione di Prova
+                            </h3>
+                            <p class="text-gray-700">
+                                Prova tutti i corsi che desideri per 10 giorni con soli <strong>10,00 €</strong>. Se ti iscrivi entro 3 giorni dalla scadenza, il costo della prova verrà scalato dal tuo abbonamento.
+                            </p>
+                        </div>
+                        
+                        <div class="info-card">
+                            <h3 class="text-xl font-semibold mb-3 flex items-center section-title">
+                                <span class="mr-3 text-2xl">📞</span> Contatti
+                            </h3>
+                            <ul class="space-y-2 text-gray-700">
+                                <li><strong>Tel:</strong> 0331 450492</li>
+                                <li><strong>WhatsApp:</strong> 392 6360000</li>
+                                <li><strong>Email:</strong> liveforlife.legnano@gmail.com</li>
+                                <li><strong>Web:</strong> www.liveforlife.it</li>
+                            </ul>
+                        </div>
+
+                        <div class="info-card md:col-span-2 lg:col-span-3">
+                             <h3 class="text-xl font-semibold mb-3 flex items-center section-title">
+                                <span class="mr-3 text-2xl">💡</span> Note Importanti
+                            </h3>
+                             <ul class="list-disc list-inside space-y-2 text-gray-700">
+                                <li><strong>Posto Garantito:</strong> Solo con l'abbonamento annuale (Settembre-Maggio) hai la certezza del posto riservato per tutto l'anno.</li>
+                                <li><strong>Prenotazione Obbligatoria:</strong> Con l'abbonamento mensile è obbligatorio prenotare le lezioni dal sito, fino ad esaurimento posti.</li>
+                                <li><strong>Promo Famiglia:</strong> Sconto del 5% sul corso con il costo minore.</li>
+                                <li>Il mese di <strong>Giugno</strong> è escluso dagli abbonamenti.</li>
+                            </ul>
+                        </div>
+
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <footer class="text-center mt-12 py-6 border-t border-gray-200">
+            <p class="text-gray-500">Live Life Academy - Legnano</p>
+        </footer>
+
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            const pricingData = {
+                danza_mono_1h: { label: "Danza - Monosett. 1 ora", mensile: 40, set_gen: 181, feb_mag: 148, annuale: 311, singola: 15 },
+                danza_bi_1h: { label: "Danza - Bisett. 1 ora", mensile: 55, set_gen: 252, feb_mag: 205, annuale: 432, singola: null },
+                danza_mono_1_5h: { label: "Danza - Monosett. 1.5 ore", mensile: 45, set_gen: 205, feb_mag: 167, annuale: 351, singola: 20 },
+                danza_combo: { label: "Danza - Combo 1h + 1.5h", mensile: 60, set_gen: 276, feb_mag: 224, annuale: 473, singola: null },
+                danza_tri: { label: "Danza - Trisettimanale", mensile: 65, set_gen: 300, feb_mag: 243, annuale: 513, singola: null },
+                aerea_adulti: { label: "Aerea - Adulti", mensile: 75, set_gen: 338, feb_mag: 276, annuale: 581, singola: 30 },
+                aerea_teen: { label: "Aerea - Teen", mensile: 55, set_gen: 252, feb_mag: 205, annuale: 432, singola: 25 },
+                fitness_mono: { label: "Fitness - Monosettimanale", mensile: 35, set_gen: 157, feb_mag: 128, annuale: 270, singola: 15 },
+                fitness_bi: { label: "Fitness - Bisettimanale", mensile: 45, set_gen: 205, feb_mag: 167, annuale: 351, singola: null },
+                fitness_open: { label: "Fitness - Open", mensile: 55, set_gen: 252, feb_mag: 205, annuale: 391, singola: null },
+            };
+
+            const courses = [
+                { name: "Pilates", day: "LUNEDÌ", time: "10:00-10:55", instructor: "Sonia", location: "Sala 2", category: "Fitness", priceKey: "fitness_mono" },
+                { name: "Acrobatica Aerea Junior Base", day: "LUNEDÌ", time: "17:00-17:55", instructor: "Federica", location: "Sala 1", category: "Aerea", priceKey: "danza_mono_1h" },
+                { name: "Danza Moderna (1-2 elem.)", day: "LUNEDÌ", time: "17:20-18:10", instructor: "Agata", location: "Sala 2", category: "Danza", priceKey: "danza_mono_1h" },
+                { name: "Acrobatica Aerea Teen Base", day: "LUNEDÌ", time: "18:00-18:55", instructor: "Federica", location: "Sala 1", category: "Aerea", priceKey: "aerea_teen" },
+                { name: "Modern Jazz (3ª media-2ª sup.)", day: "LUNEDÌ", time: "18:15-19:10", instructor: "Agata", location: "Sala 2", category: "Danza", priceKey: "danza_mono_1h" },
+                { name: "Modern Jazz (dalla 3ª sup.)", day: "LUNEDÌ", time: "19:10-20:10", instructor: "Agata", location: "Sala 1", category: "Danza", priceKey: "danza_mono_1h" },
+                { name: "Pilates", day: "LUNEDÌ", time: "19:15-20:10", instructor: "Sonia", location: "Sala 2", category: "Fitness", priceKey: "fitness_mono" },
+                { name: "Hip Hop (Elem.)", day: "MARTEDÌ", time: "17:00-17:55", instructor: "Mattia", location: "Sala 1", category: "Danza", priceKey: "danza_mono_1h" },
+                { name: "Danza Moderna (3-5 elem.)", day: "MARTEDÌ", time: "17:00-17:55", instructor: "Agata", location: "Sala 2", category: "Danza", priceKey: "danza_mono_1h" },
+                { name: "Hip Hop (Medie/Sup.)", day: "MARTEDÌ", time: "18:00-18:55", instructor: "Mattia", location: "Sala 1", category: "Danza", priceKey: "danza_mono_1h" },
+                { name: "Modern Jazz (1-2 media)", day: "MARTEDÌ", time: "18:00-18:55", instructor: "Agata", location: "Sala 2", category: "Danza", priceKey: "danza_mono_1h" },
+                { name: "Musical Junior", day: "MARTEDÌ", time: "18:00-19:30", instructor: "Sara", location: "Sala 3", category: "Altro", priceKey: "danza_mono_1_5h" },
+                { name: "Bodytonic", day: "MARTEDÌ", time: "19:00-19:55", instructor: "Elisabetta", location: "Sala 2", category: "Fitness", priceKey: "fitness_mono" },
+                { name: "Karate", day: "MARTEDÌ", time: "19:30-21:30", instructor: "Amos", location: "Sala 3", category: "Altro", priceKey: "fitness_bi" },
+                { name: "Pilates", day: "MARTEDÌ", time: "20:00-20:55", instructor: "Sonia", location: "Sala 2", category: "Fitness", priceKey: "fitness_mono" },
+                { name: "Tango Argentino Base", day: "MARTEDÌ", time: "20:45-21:45", instructor: "Elisa Y Fabio", location: "Sala 2", category: "Danza", priceKey: "danza_mono_1h" },
+                { name: "Bodytonic", day: "MARTEDÌ", time: "20:15-21:15", instructor: "Elisabetta", location: "Sede De Amicis", category: "Fitness", priceKey: "fitness_mono" },
+                { name: "Acrobatica Aerea Teen Intermedio", day: "LUNEDÌ", time: "18:30-19:30", instructor: "Federica", location: "Sede Pascoli", category: "Aerea", priceKey: "aerea_teen" },
+                { name: "Ginnastica Pre e Post Parto", day: "MERCOLEDÌ", time: "11:30-12:30", instructor: "Gabriella", location: "Sala 2", category: "Fitness", priceKey: "fitness_mono" },
+                { name: "Danza Propedeutica (4/5 anni)", day: "MERCOLEDÌ", time: "16:30-17:15", instructor: "Agata", location: "Sala 2", category: "Danza", priceKey: "danza_mono_1h" },
+                { name: "Acrobatica Aerea Junior Intermedio", day: "MERCOLEDÌ", time: "16:50-17:50", instructor: "Federica", location: "Sala 1", category: "Aerea", priceKey: "danza_mono_1h" },
+                { name: "Danza Moderna (1-2 elem.)", day: "MERCOLEDÌ", time: "17:00-17:50", instructor: "Agata", location: "Sala 2", category: "Danza", priceKey: "danza_mono_1h" },
+                { name: "Modern Jazz Teen (Medie)", day: "MERCOLEDÌ", time: "18:00-18:55", instructor: "Agata", location: "Sala 2", category: "Danza", priceKey: "danza_mono_1h" },
+                { name: "Pilates", day: "MERCOLEDÌ", time: "19:00-19:55", instructor: "Agata", location: "Sala 2", category: "Fitness", priceKey: "fitness_mono" },
+                { name: "Videodance Avanzato", day: "MERCOLEDÌ", time: "19:15-20:15", instructor: "Sofia", location: "Sala 1", category: "Danza", priceKey: "danza_mono_1_5h" },
+                { name: "Modern Jazz Avanzato", day: "MERCOLEDÌ", time: "20:15-21:45", instructor: "Sara", location: "Sala 2", category: "Danza", priceKey: "danza_mono_1_5h" },
+                { name: "Acrobatica Aerea Adulti", day: "MERCOLEDÌ", time: "19:15-20:45", instructor: "Federica", location: "Sede Pascoli", category: "Aerea", priceKey: "aerea_adulti" },
+                { name: "Ginnastica Antalgica Posturale", day: "GIOVEDÌ", time: "11:30-12:30", instructor: "Gabriella", location: "Sala 1", category: "Fitness", priceKey: "fitness_mono" },
+                { name: "Danza Moderna (3-5 elem.)", day: "GIOVEDÌ", time: "17:00-17:55", instructor: "Agata", location: "Sala 2", category: "Danza", priceKey: "danza_mono_1h" },
+                { name: "Danza Classica Junior Base", day: "GIOVEDÌ", time: "18:00-18:55", instructor: "Maura", location: "Sala 1", category: "Danza", priceKey: "danza_mono_1h" },
+                { name: "Modern Jazz (Sup./Adulti)", day: "GIOVEDÌ", time: "18:00-18:55", instructor: "Agata", location: "Sala 2", category: "Danza", priceKey: "danza_mono_1h" },
+                { name: "Circuit Training", day: "GIOVEDÌ", time: "19:00-19:55", instructor: "Roberta", location: "Sala 2", category: "Fitness", priceKey: "fitness_mono" },
+                { name: "Danza Classica Adulti Base", day: "GIOVEDÌ", time: "19:00-20:00", instructor: "Maura", location: "Sala 1", category: "Danza", priceKey: "danza_mono_1h" },
+                { name: "Karate", day: "GIOVEDÌ", time: "19:30-21:30", instructor: "Amos", location: "Sala 3", category: "Altro", priceKey: "fitness_bi" },
+                { name: "Tango Argentino Intermedio", day: "GIOVEDÌ", time: "20:00-21:00", instructor: "Elisa Y Fabio", location: "Sala 2", category: "Danza", priceKey: "danza_mono_1h" },
+                { name: "Danza Baby (3 anni)", day: "VENERDÌ", time: "16:30-17:00", instructor: "Agata", location: "Sala 2", category: "Danza", priceKey: "danza_mono_1h" },
+                { name: "Hip Hop (1-3 elem.)", day: "VENERDÌ", time: "17:00-17:55", instructor: "Angelica", location: "Sala 1", category: "Danza", priceKey: "danza_mono_1h" },
+                { name: "Musical Senior", day: "VENERDÌ", time: "17:30-18:55", instructor: "Sara", location: "Sala 2", category: "Altro", priceKey: "danza_mono_1_5h" },
+                { name: "Hip Hop (4 elem.-2 media)", day: "VENERDÌ", time: "18:00-18:55", instructor: "Lara", location: "Sala 1", category: "Danza", priceKey: "danza_mono_1h" },
+                { name: "Pilates", day: "VENERDÌ", time: "19:00-19:55", instructor: "Sara", location: "Sala 2", category: "Fitness", priceKey: "fitness_mono" },
+                { name: "Hip Hop (dalla 3ª media)", day: "VENERDÌ", time: "19:00-20:00", instructor: "Lara", location: "Sala 1", category: "Danza", priceKey: "danza_mono_1h" },
+            ];
+
+            const courseGrid = document.getElementById('course-grid');
+            const noResults = document.getElementById('no-results');
+            const filtersContainer = document.getElementById('filters');
+            let activeFilters = { day: 'all', category: 'all' };
+
+            function renderCourses() {
+                courseGrid.innerHTML = '';
+                const filteredCourses = courses.filter(course => {
+                    const dayMatch = activeFilters.day === 'all' || course.day === activeFilters.day;
+                    const categoryMatch = activeFilters.category === 'all' || course.category === activeFilters.category;
+                    return dayMatch && categoryMatch;
+                });
+
+                if (filteredCourses.length === 0) {
+                    noResults.classList.remove('hidden');
+                } else {
+                    noResults.classList.add('hidden');
+                }
+
+                filteredCourses.forEach(course => {
+                    const priceInfo = pricingData[course.priceKey];
+                    const card = document.createElement('div');
+                    card.className = 'card rounded-lg p-5 flex flex-col justify-between';
+                    card.innerHTML = `
+                        <div>
+                            <div class="flex justify-between items-start">
+                                <h3 class="text-lg font-bold section-title">${course.name}</h3>
+                                <span class="badge text-xs font-semibold px-2 py-1 rounded-full">${course.category}</span>
+                            </div>
+                            <p class="text-sm text-gray-500 mb-3">${course.instructor}</p>
+                            <div class="space-y-1 text-sm text-gray-800">
+                                <p><strong>🗓️ Giorno:</strong> ${course.day}</p>
+                                <p><strong>⏰ Orario:</strong> ${course.time}</p>
+                                <p><strong>📍 Luogo:</strong> ${course.location}</p>
+                            </div>
+                        </div>
+                        <div class="mt-4">
+                            <button class="toggle-price btn-primary w-full text-sm font-semibold py-2 rounded-md">Mostra Tariffe</button>
+                            <div class="price-details hidden mt-3 text-xs bg-gray-50 p-3 rounded-md border">
+                                <h4 class="font-bold mb-2">Opzioni Tariffarie</h4>
+                                ${priceInfo ? `
+                                <ul class="space-y-1">
+                                    <li><strong>Mensile:</strong> ${priceInfo.mensile} €</li>
+                                    <li><strong>Set-Gen:</strong> ${priceInfo.set_gen} € <span class="text-green-600 font-semibold">(-5%)</span></li>
+                                    <li><strong>Feb-Mag:</strong> ${priceInfo.feb_mag} € <span class="text-green-600 font-semibold">(-5%)</span></li>
+                                    <li><strong>Annuale:</strong> ${priceInfo.annuale} € <span class="text-green-600 font-semibold">(-10%)</span></li>
+                                    ${priceInfo.singola ? `<li><strong>Lezione Singola:</strong> ${priceInfo.singola} €</li>` : ''}
+                                </ul>` : '<p>Tariffe non specificate.</p>'}
+                            </div>
+                        </div>
+                    `;
+                    courseGrid.appendChild(card);
+                });
+            }
+            
+            courseGrid.addEventListener('click', e => {
+                if (e.target.classList.contains('toggle-price')) {
+                    const details = e.target.nextElementSibling;
+                    const isHidden = details.classList.contains('hidden');
+                    details.classList.toggle('hidden');
+                    e.target.textContent = isHidden ? 'Nascondi Tariffe' : 'Mostra Tariffe';
+                }
+            });
+
+            filtersContainer.addEventListener('click', e => {
+                if (e.target.classList.contains('filter-btn')) {
+                    const filterGroup = e.target.parentElement.dataset.filterGroup;
+                    const filterValue = e.target.dataset.filter;
+                    
+                    activeFilters[filterGroup] = filterValue;
+
+                    e.target.parentElement.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active-filter'));
+                    e.target.classList.add('active-filter');
+
+                    renderCourses();
+                }
+            });
+            
+            const priceSelector = document.getElementById('price-chart-selector');
+            Object.keys(pricingData).forEach(key => {
+                const option = document.createElement('option');
+                option.value = key;
+                option.textContent = pricingData[key].label;
+                priceSelector.appendChild(option);
+            });
+            
+            const ctx = document.getElementById('priceChart').getContext('2d');
+            let priceChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Mensile', 'Quadrimestre 1 (costo/mese)', 'Quadrimestre 2 (costo/mese)', 'Annuale (costo/mese)'],
+                    datasets: [{
+                        label: 'Costo Mensile Effettivo (€)',
+                        data: [],
+                        backgroundColor: ['#D7CCC8', '#BCAAA4', '#BCAAA4', '#A57F60'],
+                        borderColor: ['#BCAAA4', '#A57F60', '#A57F60', '#8D6E63'],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Costo in €'
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.dataset.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    if (context.parsed.y !== null) {
+                                        label += new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(context.parsed.y);
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            function updateChart(priceKey) {
+                const data = pricingData[priceKey];
+                if (!data) return;
+                
+                const monthlyCost = data.mensile;
+                const quad1Monthly = data.set_gen / 5;
+                const quad2Monthly = data.feb_mag / 4;
+                const annualMonthly = data.annuale / 9;
+
+                priceChart.data.datasets[0].data = [monthlyCost, quad1Monthly, quad2Monthly, annualMonthly];
+                priceChart.update();
+            }
+
+            priceSelector.addEventListener('change', (e) => {
+                updateChart(e.target.value);
+            });
+
+            const geminiSubmitBtn = document.getElementById('gemini-submit');
+            const geminiPrompt = document.getElementById('gemini-prompt');
+            const geminiResultContainer = document.getElementById('gemini-result-container');
+            const geminiLoader = document.getElementById('gemini-loader');
+            const geminiResult = document.getElementById('gemini-result');
+
+            geminiSubmitBtn.addEventListener('click', async () => {
+                const userQuery = geminiPrompt.value.trim();
+                if (!userQuery) {
+                    geminiResult.innerHTML = 'Per favore, inserisci una descrizione per ricevere un consiglio.';
+                    geminiResultContainer.classList.remove('hidden');
+                    geminiLoader.classList.add('hidden');
+                    geminiResult.classList.remove('hidden');
+                    return;
+                }
+
+                geminiResultContainer.classList.remove('hidden');
+                geminiLoader.classList.remove('hidden');
+                geminiResult.classList.add('hidden');
+
+                const coursesListString = courses.map(c => `- ${c.name} (${c.category}, Giorno: ${c.day}, Orario: ${c.time}, Istruttore: ${c.instructor})`).join('\n');
+                
+                const systemPrompt = `Sei un'assistente amichevole ed esperta della Live Life Academy. Il tuo compito è aiutare gli utenti a trovare il corso perfetto per loro. Analizza la richiesta dell'utente e, basandoti esclusivamente sulla lista di corsi fornita, consiglia da 1 a 3 corsi. Per ogni corso consigliato, scrivi una breve e motivante spiegazione del perché è una buona scelta per l'utente. Formatta i nomi dei corsi in grassetto usando i markdown asterischi (es. **Pilates**). Rispondi sempre in italiano in modo conciso e incoraggiante.`;
+                const fullPrompt = `Ecco la richiesta dell'utente: "${userQuery}"\n\n---\n\nEcco la lista completa dei corsi disponibili. Basa i tuoi consigli ESCLUSIVAMENTE su questi:\n${coursesListString}`;
+
+                const apiKey = "";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+                const payload = {
+                    contents: [{ parts: [{ text: fullPrompt }] }],
+                    systemInstruction: {
+                        parts: [{ text: systemPrompt }]
+                    },
+                };
+
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`API Error: ${response.statusText}`);
+                    }
+
+                    const result = await response.json();
+                    const candidate = result.candidates?.[0];
+
+                    if (candidate && candidate.content?.parts?.[0]?.text) {
+                        let text = candidate.content.parts[0].text;
+                        text = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+                        text = text.replace(/\n/g, '<br>');
+                        geminiResult.innerHTML = text;
+                    } else {
+                        geminiResult.innerHTML = 'Spiacente, non sono riuscita a generare un consiglio. Riprova.';
+                    }
+                } catch (error) {
+                    console.error('Gemini API call failed:', error);
+                    geminiResult.innerHTML = 'Si è verificato un errore di comunicazione con il nostro assistente AI. Per favore, riprova più tardi.';
+                } finally {
+                    geminiLoader.classList.add('hidden');
+                    geminiResult.classList.remove('hidden');
+                }
+            });
+            
+            renderCourses();
+            updateChart(priceSelector.value);
+
+        });
+    </script>
+
+</body>
+</html>
